@@ -22,7 +22,23 @@ OKABE_ITO = [
     "#CC79A7",  # reddish purple
 ]
 
+# NPG ("nrc") palette from the ggsci R package — 10 colors inspired by
+# Nature Reviews Cancer figures. https://nanx.me/ggsci/reference/pal_npg.html
+NPG = [
+    "#E64B35",  # red
+    "#4DBBD5",  # blue
+    "#00A087",  # teal
+    "#3C5488",  # navy
+    "#F39B7F",  # salmon
+    "#8491B4",  # purple-grey
+    "#91D1C2",  # light teal
+    "#DC0000",  # deep red
+    "#7E6148",  # brown
+    "#B09C85",  # tan
+]
+
 PALETTES = {
+    "NPG (Nature)": NPG,
     "Okabe-Ito (colorblind-safe)": OKABE_ITO,
     "Muted": sns.color_palette("muted").as_hex(),
     "Deep": sns.color_palette("deep").as_hex(),

@@ -75,6 +75,19 @@ for field in spec["needs"] + spec["optional"]:
         params["value"] = st.sidebar.selectbox(label, opts, key="field_value")
     elif field == "group":
         params["group"] = st.sidebar.selectbox(label, all_cols, key="field_group")
+    elif field == "category":
+        params["category"] = st.sidebar.selectbox(label, all_cols, key="field_category")
+    elif field in ("target", "method"):
+        params[field] = st.sidebar.selectbox(label, all_cols, key=f"field_{field}")
+    elif field == "score":
+        opts = numeric_cols or all_cols
+        params["score"] = st.sidebar.selectbox(label, opts, key="field_score")
+    elif field in ("class_col", "set_col", "active_id_col"):
+        params[field] = st.sidebar.selectbox(label, all_cols, key=f"field_{field}")
+    elif field in ("value_start", "value_end"):
+        opts = numeric_cols or all_cols
+        default_idx = 1 if (field == "value_end" and len(opts) > 1) else 0
+        params[field] = st.sidebar.selectbox(label, opts, index=default_idx, key=f"field_{field}")
     elif field == "pair_id":
         if required:
             params["pair_id"] = st.sidebar.selectbox(label, all_cols, key="field_pair_id")
@@ -293,6 +306,159 @@ elif plot_name == "Critical Difference Diagram":
         "Ranks each model per item (e.g. dataset), runs a Friedman test, then a Nemenyi "
         "post-hoc test. Thick bars connect models that are NOT significantly different."
     )
+elif plot_name == "Dumbbell / Gap plot":
+    plot_kwargs["start_label"] = st.sidebar.text_input(
+        "Label for first value", params.get("value_start") or "", key="dumbbell_start_label"
+    )
+    plot_kwargs["end_label"] = st.sidebar.text_input(
+        "Label for second value", params.get("value_end") or "", key="dumbbell_end_label"
+    )
+    sort_labels = {"gap": "Gap size", "start": "First value", "end": "Second value", "none": "Original order"}
+    plot_kwargs["sort_by"] = st.sidebar.selectbox(
+        "Sort rows by", list(sort_labels.keys()), format_func=lambda v: sort_labels[v]
+    )
+    plot_kwargs["point_size"] = st.sidebar.slider("Point size", 20, 300, 70, 5)
+    plot_kwargs["annotate_gap"] = st.sidebar.checkbox("Annotate gap", value=True, key="dumbbell_annotate")
+    if plot_kwargs["annotate_gap"]:
+        plot_kwargs["gap_decimals"] = st.sidebar.number_input(
+            "Decimal places", 0, 6, 1, 1, key="dumbbell_decimals"
+        )
+elif plot_name == "Dumbbell (grouped)":
+    plot_kwargs["start_label"] = st.sidebar.text_input(
+        "Label for first value", params.get("value_start") or "", key="dumbbellg_start_label"
+    )
+    plot_kwargs["end_label"] = st.sidebar.text_input(
+        "Label for second value", params.get("value_end") or "", key="dumbbellg_end_label"
+    )
+    sort_labels = {"gap": "Gap size", "start": "First value", "end": "Second value", "none": "Original order"}
+    plot_kwargs["sort_by"] = st.sidebar.selectbox(
+        "Sort rows by", list(sort_labels.keys()), format_func=lambda v: sort_labels[v], key="dumbbellg_sort"
+    )
+    plot_kwargs["point_size"] = st.sidebar.slider("Point size", 20, 300, 70, 5, key="dumbbellg_point_size")
+    plot_kwargs["annotate_gap"] = st.sidebar.checkbox("Annotate gap", value=True, key="dumbbellg_annotate")
+    if plot_kwargs["annotate_gap"]:
+        plot_kwargs["gap_decimals"] = st.sidebar.number_input(
+            "Decimal places", 0, 6, 1, 1, key="dumbbellg_decimals"
+        )
+    st.sidebar.caption(
+        "Line/dot color = group (e.g. method). Hollow dot = first value, filled dot = "
+        "second value — lets you compare the same treatment across different categories."
+    )
+elif plot_name == "Slopegraph":
+    plot_kwargs["start_label"] = st.sidebar.text_input(
+        "Label for first axis", params.get("value_start") or "", key="slope_start_label"
+    )
+    plot_kwargs["end_label"] = st.sidebar.text_input(
+        "Label for second axis", params.get("value_end") or "", key="slope_end_label"
+    )
+    plot_kwargs["decimals"] = st.sidebar.number_input("Decimal places", 0, 6, 1, 1, key="slope_decimals")
+    st.sidebar.caption(
+        "Each category gets a line between the two axes. Crossing lines = reversal "
+        "(good on one metric, bad on the other)."
+    )
+elif plot_name == "Doppelganger threshold strip":
+    plot_kwargs["threshold"] = st.sidebar.number_input(
+        "Pass/fail threshold", 0.0, 1.0, 0.35, 0.01, key="dg_threshold"
+    )
+    plot_kwargs["jitter"] = st.sidebar.slider("Jitter width", 0.0, 0.4, 0.14, 0.02, key="dg_jitter")
+    plot_kwargs["point_size"] = st.sidebar.slider("Point size", 4, 60, 16, 2, key="dg_point_size")
+    st.sidebar.caption(
+        "One row per method; points are per-molecule scores jittered by target, colored "
+        "pass (below threshold) / fail. Diamond = per-target mean, % = per-target pass rate. "
+        "Increase figure height below if rows feel cramped."
+    )
+elif plot_name == "Doppelganger threshold dot plot":
+    plot_kwargs["threshold"] = st.sidebar.number_input(
+        "Pass/fail threshold", 0.0, 1.0, 0.35, 0.01, key="dgdot_threshold"
+    )
+    plot_kwargs["sort_by_mean"] = st.sidebar.checkbox(
+        "Sort rows by mean (best on top)", value=True, key="dgdot_sort"
+    )
+    st.sidebar.caption(
+        "One row per method; dots are each target's mean score, range line spans "
+        "min-max across targets, tick = overall mean, row label shows % of molecules "
+        "that pass. Single compact panel — for per-molecule detail use the strip plot."
+    )
+elif plot_name == "LogAUC overlay":
+    class_col = params.get("class_col")
+    if class_col:
+        uniq_vals = sorted(df[class_col].dropna().astype(str).unique().tolist())
+        guess_idx = next((i for i, v in enumerate(uniq_vals) if "active" in v.lower()), 0)
+        plot_kwargs["active_label"] = st.sidebar.selectbox(
+            "Which value means 'active'?", uniq_vals, index=guess_idx, key="logauc_active_label"
+        )
+    plot_kwargs["higher_is_better"] = st.sidebar.checkbox(
+        "Higher score = better", value=False, key="logauc_higher_better",
+        help="Leave unchecked for docking scores, where a more negative value is the better pose.",
+    )
+    plot_kwargs["x_scale"] = st.sidebar.radio(
+        "X-axis scale", ["log", "linear"], index=0, key="logauc_x_scale",
+        format_func=lambda v: "Log (classic linear-log ROC)" if v == "log" else "Linear (plain ROC)",
+        horizontal=True,
+    )
+    plot_kwargs["axis_units"] = st.sidebar.radio(
+        "Axis units", ["fraction", "percent"], index=0, key="logauc_axis_units",
+        format_func=lambda v: "Fraction (0-1)" if v == "fraction" else "Percent (0-100%)",
+        horizontal=True,
+    )
+    if plot_kwargs["x_scale"] == "log":
+        plot_kwargs["min_fpr"] = st.sidebar.select_slider(
+            "Minimum FPR (log-axis floor)",
+            options=[0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05], value=0.001, key="logauc_min_fpr",
+        )
+    else:
+        plot_kwargs["min_fpr"] = 0.001
+    plot_kwargs["show_counts_in_legend"] = st.sidebar.checkbox(
+        "Show actives/decoys/FPR cutoff in legend", value=True, key="logauc_stats_box",
+        help="Folds the counts into each Set's legend label and adds an 'FPR cutoff' "
+             "legend row, instead of a separate stats text box. LogAUC per set is still "
+             "printed to the console either way.",
+    )
+    bin_curve = st.sidebar.checkbox(
+        "Make large-N curves look as chunky as small-N (bin points)", value=True, key="logauc_bin_curve",
+        help="Downsamples each curve to a fixed number of points (evenly spaced by rank), "
+             "so a curve with thousands of decoys shows the same visible staircase as a "
+             "curve with a hundred — purely cosmetic, LogAUC is unaffected.",
+    )
+    plot_kwargs["max_curve_points"] = (
+        st.sidebar.slider("Points per curve", 20, 500, 150, 10, key="logauc_max_points")
+        if bin_curve else None
+    )
+    st.sidebar.caption(
+        "One enrichment curve per Set (e.g. baseline vs optimized). Dotted line = random "
+        "classifier. LogAUC is random-corrected (0 = random, positive = better) and is "
+        "always computed the same way regardless of axis scale/units/binning."
+    )
+elif plot_name == "LogAUC bootstrap bar":
+    class_col = params.get("class_col")
+    if class_col:
+        uniq_vals = sorted(df[class_col].dropna().astype(str).unique().tolist())
+        guess_idx = next((i for i, v in enumerate(uniq_vals) if "active" in v.lower()), 0)
+        plot_kwargs["active_label"] = st.sidebar.selectbox(
+            "Which value means 'active'?", uniq_vals, index=guess_idx, key="logaucb_active_label"
+        )
+    plot_kwargs["higher_is_better"] = st.sidebar.checkbox(
+        "Higher score = better", value=False, key="logaucb_higher_better",
+        help="Leave unchecked for docking scores, where a more negative value is the better pose.",
+    )
+    plot_kwargs["min_fpr"] = st.sidebar.select_slider(
+        "Minimum FPR (log-axis floor)",
+        options=[0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05], value=0.001, key="logaucb_min_fpr",
+    )
+    plot_kwargs["ci"] = st.sidebar.select_slider(
+        "Confidence interval (%)", options=[80.0, 90.0, 95.0, 99.0], value=95.0, key="logaucb_ci",
+    )
+    plot_kwargs["show_value_labels"] = st.sidebar.checkbox(
+        "Show value above bar", value=True, key="logaucb_show_labels"
+    )
+    plot_kwargs["label_decimals"] = st.sidebar.slider(
+        "Label decimals", 0, 4, 2, 1, key="logaucb_label_decimals"
+    )
+    st.sidebar.caption(
+        "One bar per Set. For each active (grouped by the Active ID column), that active "
+        "and every decoy sharing its ID are removed and LogAUC is recomputed — one "
+        "leave-one-out round per active. Bar = mean across rounds; error bars = percentile CI."
+    )
 
 # ------------------------------------------------------------------- style
 st.sidebar.title("5. Style (Nature-like)")
@@ -331,6 +497,7 @@ if plot_name == "Pairplot":
 elif plot_name in (
     "Correlation heatmap", "Settings heatmap", "Pivot heatmap",
     "Model comparison (stats)", "Critical Difference Diagram",
+    "Doppelganger threshold strip", "Doppelganger threshold dot plot",
 ):
     common = dict(title=title_text, xlabel=xlabel_text, ylabel=ylabel_text)
 elif plot_name == "Line" and "color_map" in plot_kwargs:
